@@ -1,4 +1,5 @@
 import chalk from 'chalk'
+import { PROFILE_BLOCK } from './setup-powershell.js'
 
 // Icons — consistent across all messages
 const icon = {
@@ -52,6 +53,31 @@ export function cannotDiscardActive() {
 
 export function accountAlreadyInUse(name) {
   return `${icon.error} A cloak named ${chalk.bold(`"${name}"`)} already exists.`
+}
+
+export function unknownShell(shell) {
+  return `${icon.error} Unknown shell "${shell}". Supported: bash, zsh, powershell.`
+}
+
+export function shellNotSupported() {
+  return `${icon.error} Switching isn't supported in this shell. Open PowerShell and run the command again.`
+}
+
+export function powershellUnavailable() {
+  return `${icon.error} Couldn't read your PowerShell settings. No changes made.`
+}
+
+export function policyBlocksProfile(policy) {
+  return `${icon.error} Your PowerShell execution policy is ${chalk.bold(policy)}, so your profile can't load cloak.\n` +
+    chalk.dim('  To allow it for your user, run: ') +
+    chalk.white('Set-ExecutionPolicy -Scope CurrentUser RemoteSigned') +
+    chalk.dim('\n  Then try again. If your organization manages the policy, ask your administrator.')
+}
+
+export function profileMalformed(profile) {
+  return `${icon.error} The cloak block in ${chalk.bold(profile)} is damaged. No changes made.\n` +
+    chalk.dim(`  It must start with "${PROFILE_BLOCK[0]}" and end with "${PROFILE_BLOCK.at(-1)}", once each.\n`) +
+    chalk.dim('  Fix or remove those lines, then try again.')
 }
 
 // --- Warning messages ---
@@ -120,7 +146,22 @@ export function setupManualCommand(rcFile, name) {
   return chalk.dim('\n  Run: ') + chalk.white(`echo 'eval "$(cloak init)"' >> ${rcFile} && source ${rcFile} && cloak switch ${name}\n`)
 }
 
+export function powershellRunCommand(name) {
+  return chalk.dim('\n  Almost there! Run: ') + chalk.white(`. $PROFILE; cloak switch ${name}\n`)
+}
+
+export function powershellManualCommand(profile, name) {
+  return chalk.dim(`\n  Add this to ${profile}:\n\n`) +
+    PROFILE_BLOCK.map(line => chalk.white(`${line}\n`)).join('') +
+    chalk.dim('\n  Then run: ') + chalk.white(`. $PROFILE; cloak switch ${name}\n`)
+}
+
 // --- Tip ---
+
+export function powershellIntegrationTip() {
+  return chalk.dim(`\n${icon.tip} Tip: Enable "claude -a" and "claude account" in PowerShell with:\n`) +
+    chalk.dim('   cloak switch <name>   (guided setup on first run)\n\n')
+}
 
 export function shellIntegrationTip(rcFile) {
   const file = rcFile || '~/.bashrc'

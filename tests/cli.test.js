@@ -33,6 +33,23 @@ describe('cli', () => {
     assert.ok(!switchLine.includes('[options]'), 'switch must not show [options] in help')
   })
 
+  it('CLI-06: --print-name is accepted by switch but hidden from help', async () => {
+    const result = await run(['switch', '--print-name', 'nonexistent'])
+    assert.equal(result.code, 1)
+    assert.ok(!result.stderr.includes('unknown option'))
+    const help = await run(['--help'])
+    assert.ok(!help.stdout.includes('print-name'))
+  })
+
+  it('CLI-07: init accepts a shell and rejects unknown ones', async () => {
+    const ps = await run(['init', 'powershell'])
+    assert.ok(ps.stdout.includes('function global:claude'))
+    const bad = await run(['init', 'fish'])
+    assert.equal(bad.code, 1)
+    assert.equal(bad.stdout, '')
+    assert.ok(bad.stderr.includes('fish'))
+  })
+
   it('CLI-04: --help works', async () => {
     const result = await run(['--help'])
     assert.ok(result.stdout.includes('cloak'))

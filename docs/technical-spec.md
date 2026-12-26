@@ -37,7 +37,9 @@
 │       ├── paths.js         # Path constants and directory helpers
 │       ├── validate.js      # Account name validation
 │       ├── tip.js           # First-run shell integration tip
-│       ├── setup.js         # Automatic shell integration setup
+│       ├── setup.js         # Shell detection and setup for bash/zsh
+│       ├── setup-powershell.js # Setup for PowerShell ($PROFILE)
+│       ├── init-powershell.js  # PowerShell integration script
 │       ├── messages.js      # Centralized user-facing messages (i18n-ready)
 │       └── context-bar.js   # Universal context bar (status indicator)
 ├── tests/
@@ -51,6 +53,9 @@
 │   ├── rename.test.js
 │   ├── context-bar.test.js
 │   ├── init.test.js
+│   ├── init-powershell.test.js
+│   ├── setup-powershell.test.js
+│   ├── powershell.test.js   # end to end, Windows only
 │   ├── tip.test.js
 │   └── setup.test.js
 ├── docs/
@@ -80,7 +85,7 @@ cloak list                          → lists accounts
 cloak whoami                        → shows active account
 cloak delete <name>                 → deletes an account
 cloak rename <old> <new>            → renames an account
-cloak init                          → emits shell integration code (optional)
+cloak init [shell]                  → emits shell integration code (optional)
 ```
 
 ### 3.2 The `claude` shell function (optional — via shell integration)
@@ -223,10 +228,11 @@ Each command is an `async` function exported as `export async function <name>(ar
 #### `commands/init.js`
 
 ```
-Input: none
+Input: shell (optional: bash, zsh, powershell, pwsh)
 Output: prints shell integration code to stdout
 Effects:
-  1. Detect the current shell (bash or zsh) via SHELL env var
+  1. No shell, bash or zsh → POSIX script; powershell or pwsh → PowerShell script;
+     anything else → error, exit 1
   2. Emit two shell functions:
      a. cloak() — intercepts `cloak switch` to eval the export in the current shell
      b. claude() — intercepts `claude account` and `claude -a` for syntax sugar
@@ -333,7 +339,11 @@ Effects:
        export CLAUDE_CONFIG_DIR=<profileDir(target)>
        (confirmation sent to stderr separately)
      - Exit 0
-  5. If NOT options.printEnv (no shell integration):
+     If options.printName (PowerShell):
+     - Print only the cloak name to stdout; the shell builds the path itself,
+       because PowerShell 5.1 corrupts non-ASCII paths read from stdout
+  5. If neither flag is set (no shell integration):
+     - Detect the shell: PowerShell → $PROFILE setup, cmd/unknown → error, exit 1
      - Prompt user to choose:
        1. Automatic setup (setupShellIntegration())
        2. Manual instructions
@@ -341,7 +351,7 @@ Effects:
      - If manual: print eval "$(cloak init)" instructions
 ```
 
-**`--print-env` flag:** used internally by the shell function. Not documented to the user.
+**`--print-env` and `--print-name` flags:** used internally by the shell functions. Not documented to the user.
 
 #### `commands/bind.js`
 
@@ -381,6 +391,18 @@ export function installToRcFile(rcFilePath)
 // Appends '\neval "$(cloak init)"\n' to the rc file
 // Returns: void
 // Does NOT install if isAlreadyInstalled() returns true
+```
+
+#### `src/lib/setup-powershell.js` — Setup for PowerShell
+
+```js
+export function listAncestors(pid)        // → [{ name, command }], nearest first ([] on failure)
+export function pickShell(ancestors)      // → 'powershell' | 'pwsh' | 'cmd' | null
+export function getPowerShellInfo(shell)  // → { profile, policy }, asked to PowerShell itself
+export function isPolicyBlocking(policy)  // → boolean
+export function installToProfile(path)
+// → 'added' | 'updated' | 'unchanged' | 'manual' | 'malformed'
+// Writes only for 'added' and 'updated', after backing up an existing file
 ```
 
 #### `src/lib/context-bar.js` — Universal context bar
@@ -495,7 +517,9 @@ Each module follows the **Red → Green → Refactor** cycle. The test is writte
 12. prompt.test.js    → inquirer contract  (interactive prompts across commands)
 ```
 
-### 5.4 Test matrix (135 tests across 15 suites)
+### 5.4 Test matrix (180 tests across 19 suites)
+
+The 15 end-to-end PowerShell tests run once per installed version (5.1 and 7), on Windows only.
 
 #### `tests/validate.test.js` — Name validation
 
@@ -583,6 +607,8 @@ Each module follows the **Red → Green → Refactor** cycle. The test is writte
 | S-04 | Switch without --print-env, user chooses auto setup | Account exists, no integration | Calls setupShellIntegration |
 | S-05 | Output contains correct path | — | Path resolves to `~/.cloak/profiles/<name>` |
 | S-06 | Switch without --print-env, user chooses manual | Account exists, no integration | Prints manual instructions |
+| S-14 | Switch with --print-name | Account exists | Stdout is only the name |
+| S-15 | --print-name when active or missing | — | Stdout is empty |
 
 #### `tests/setup.test.js` — Automatic shell integration setup
 
@@ -629,6 +655,7 @@ Each module follows the **Red → Green → Refactor** cycle. The test is writte
 | T-04 | Suppressed when not a TTY | `stdout.isTTY` is false | No tip |
 | T-05 | Sets CLOAK_TIP_SHOWN after showing | — | `process.env.CLOAK_TIP_SHOWN === '1'` |
 | T-06 | Tip contains setup command | — | Stderr includes `eval "$(cloak init)"` |
+| T-07 | Tip on native Windows | win32, no `$SHELL` | Mentions PowerShell, not `.bashrc` |
 
 #### `tests/init.test.js` — Shell integration
 
@@ -648,6 +675,61 @@ Each module follows the **Red → Green → Refactor** cycle. The test is writte
 | I-12 | `-a` context-bar goes to stderr | — | `-a` branch context-bar line contains `>&2` |
 | I-13 | Passthrough reads `.cloak` file | — | Else branch contains `cat .cloak` or reads `.cloak` file |
 | I-14 | `.cloak` auto-switch happens before context-bar | — | `.cloak` read comes before `context-bar` in else branch |
+
+#### `tests/init-powershell.test.js` — PowerShell script
+
+| ID | Scenario |
+|----|----------|
+| IP-01 | No shell, bash and zsh return the unchanged POSIX script |
+| IP-02 | Powershell and pwsh return the same PowerShell script |
+| IP-03 | Unknown shell returns null |
+| IP-04 | Script is pure ASCII so console code pages cannot corrupt it |
+| IP-05 | Script asks for the name, never for a path |
+
+#### `tests/setup-powershell.test.js` — PowerShell setup
+
+| ID | Scenario |
+|----|----------|
+| SP-01 | $SHELL or a non-Windows platform always means posix |
+| SP-02 | Windows without $SHELL inspects the parent processes |
+| SP-03 | Picks the nearest shell, looking through shims |
+| SP-04 | Child env drops inherited PowerShell state, whatever its case |
+| SP-05 | Only Restricted and AllSigned block the profile |
+| SP-06 | Creates the folder and file when missing |
+| SP-07 | Block has start and end separators around the init line |
+| SP-08 | Empty profile gets just the block |
+| SP-09 | Appends after existing content and backs it up |
+| SP-10 | Keeps LF line endings |
+| SP-11 | Reinstall changes nothing and writes no backup |
+| SP-12 | Outdated block is replaced in place, the rest is untouched |
+| SP-13 | Missing, reversed or repeated separators are never modified |
+| SP-14 | A hand-written init line counts as installed, a commented one does not |
+| SP-15 | Preserves the encoding of existing profiles |
+| SP-16 | Auto setup writes the profile and never a .bashrc |
+| SP-17 | Manual setup shows the block and writes nothing |
+| SP-18 | A blocking policy stops the setup and explains why |
+| SP-19 | Cmd is reported as unsupported and writes nothing |
+| SP-20 | Malformed block is reported with exit code 1 |
+
+#### `tests/powershell.test.js` — PowerShell end to end
+
+| ID | Scenario |
+|----|----------|
+| PS-01 | The whole session runs without errors |
+| PS-02 | No cloak means the default config |
+| PS-03 | Switch sets the right directory under an accented home |
+| PS-04 | Switching to the active cloak keeps it |
+| PS-05 | A missing cloak returns 1 and changes nothing |
+| PS-06 | -a switches, forwards arguments and keeps the exit code |
+| PS-07 | -a with a missing cloak does not launch claude |
+| PS-08 | Claude account routes to cloak |
+| PS-09 | -- survives |
+| PS-10 | Comma lists and numbers arrive as typed |
+| PS-11 | Array variables and splatting expand to separate arguments |
+| PS-12 | Piped input reaches claude as UTF-8 without a BOM |
+| PS-13 | A bound directory switches on launch |
+| PS-14 | Reports its profile path and execution policy |
+| PS-15 | Is recognised as the parent shell |
 
 #### `tests/bind.test.js` — Bind/unbind commands
 

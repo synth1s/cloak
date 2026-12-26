@@ -147,6 +147,20 @@ describe('switch', () => {
     assert.ok(output.includes('CLAUDE_CONFIG_DIR="'), 'path is double-quoted')
   })
 
+  it('S-14: --print-name writes only the name to stdout', async () => {
+    fs.mkdirSync(profileDir('work'), { recursive: true })
+    const output = await captureStdoutAsync(() => switchAccount('work', { printName: true }))
+    assert.equal(output, 'work\n')
+  })
+
+  it('S-15: --print-name writes nothing to stdout when already active or missing', async () => {
+    fs.mkdirSync(profileDir('work'), { recursive: true })
+    process.env.CLAUDE_CONFIG_DIR = profileDir('work')
+    assert.equal(await captureStdoutAsync(() => switchAccount('work', { printName: true })), '')
+    const missing = interceptExit(() => switchAccount('nope', { printName: true }))
+    assert.equal(await captureStdoutAsync(missing), '')
+  })
+
   it('S-11: no name shows picker and switches to the chosen cloak', async () => {
     fs.mkdirSync(profileDir('work'), { recursive: true })
     fs.mkdirSync(profileDir('home'), { recursive: true })

@@ -22,9 +22,10 @@ const pkg = JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf8'))
 
 showTipIfNeeded()
 
-// Extract --print-env before commander parses (internal flag, not user-facing)
+// Extract these before commander parses (internal flags, not user-facing)
 const _printEnv = process.argv.includes('--print-env')
-const argv = process.argv.filter(a => a !== '--print-env')
+const _printName = process.argv.includes('--print-name')
+const argv = process.argv.filter(a => a !== '--print-env' && a !== '--print-name')
 
 program
   .name('cloak')
@@ -43,6 +44,7 @@ Auto-switch by directory:
 
 Shell integration (recommended):
   eval "$(cloak init)"           Add to .bashrc/.zshrc for:
+                                 On PowerShell, run "cloak switch <name>" to set it up
   claude -a work                 Switch and launch Claude in one step
   claude account switch work     Same as cloak switch
   claude account list            Same as cloak list
@@ -62,8 +64,8 @@ program
   .alias('use')
   .description('Wear a different cloak (omit name to pick from a list)')
   .action((name) => {
-    if (!_printEnv) renderContextBar('switch')
-    return switchAccount(name, { printEnv: _printEnv })
+    if (!_printEnv && !_printName) renderContextBar('switch')
+    return switchAccount(name, { printEnv: _printEnv, printName: _printName })
   })
 
 program
@@ -123,8 +125,8 @@ program
   .action((cmd) => renderContextBar(cmd))
 
 program
-  .command('init')
-  .description('Output shell integration code')
+  .command('init [shell]')
+  .description('Output shell integration code (bash, zsh or powershell)')
   .action(initShell)
 
 program.parse(argv)

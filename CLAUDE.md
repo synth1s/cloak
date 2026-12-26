@@ -30,14 +30,17 @@ src/
     paths.js           — path constants, directory helpers, active account resolution
     validate.js        — account name validation
     tip.js             — first-run shell integration tip
-    setup.js           — automatic shell integration setup
+    setup.js           — shell detection, automatic setup for bash/zsh
+    setup-powershell.js — automatic setup for PowerShell ($PROFILE block)
+    init-powershell.js — PowerShell integration script (cloak init powershell)
     messages.js        — centralized user-facing messages (i18n-ready)
     context-bar.js     — universal context bar (status indicator)
 tests/
     validate.test.js, paths.test.js, create.test.js, whoami.test.js,
     list.test.js, switch.test.js, delete.test.js, rename.test.js,
     setup.test.js, tip.test.js, context-bar.test.js, bind.test.js, init.test.js,
-    prompt.test.js
+    prompt.test.js, init-powershell.test.js, setup-powershell.test.js,
+    powershell.test.js (end to end, Windows only)
 docs/
     requirements.md    — use cases, business rules, references
     technical-spec.md  — architecture, contracts, test matrix
@@ -56,6 +59,10 @@ Shell integration (`eval "$(cloak init)"`) emits two shell functions:
 - `claude()` — extends `claude` with `account` subcommands and `-a` flag
 - Commands that don't modify env (create, list, whoami, delete, rename) pass through to binary
 
+PowerShell uses the same two functions, loaded from `$PROFILE` with `cloak init powershell`.
+They call `cloak switch --print-name` and build the path themselves (5.1 corrupts non-ASCII output).
+cmd is not supported.
+
 On first `cloak switch` without shell integration, user is prompted to set it up.
 
 ## Available commands
@@ -68,7 +75,7 @@ cloak delete <name>                — discard a cloak (alias: rm)
 cloak rename <old> <new>           — rename a cloak
 cloak bind <name>                  — bind current directory to a cloak
 cloak unbind                       — remove directory binding
-cloak init                         — output shell integration code
+cloak init [shell]                 — output shell integration code (bash, zsh, powershell)
 ```
 
 With shell integration:

@@ -1,6 +1,8 @@
 import { describe, it, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
+process.env.SHELL = '/bin/bash'
+
 const { showTipIfNeeded } = await import('../src/lib/tip.js')
 
 function interceptStderr(fn) {
@@ -59,5 +61,14 @@ describe('tip', () => {
     const output = interceptStderr(() => showTipIfNeeded())
     process.stdout.isTTY = originalIsTTY
     assert.ok(output.includes('eval "$(cloak init)"'))
+  })
+
+  it('T-07: on Windows without $SHELL the tip mentions PowerShell, not .bashrc', () => {
+    const originalIsTTY = process.stdout.isTTY
+    process.stdout.isTTY = true
+    const output = interceptStderr(() => showTipIfNeeded({ platform: 'win32', env: {} }))
+    process.stdout.isTTY = originalIsTTY
+    assert.ok(output.includes('PowerShell'))
+    assert.ok(!output.includes('bashrc'))
   })
 })

@@ -96,6 +96,23 @@ When the user runs `cloak switch` for the first time without shell integration, 
 
 Automatic setup appends `eval "$(cloak init)"` to the user's rc file (`.bashrc` or `.zshrc`).
 
+On native Windows (no `$SHELL`), the system looks at the parent processes to find the calling shell:
+- **PowerShell 5.1 or 7:** adds a delimited block to that version's `$PROFILE`:
+  ```powershell
+  # >>> cloak initialize >>>
+  # Added by @synth1s/cloak - managed block, do not edit
+  cloak init powershell | Out-String | Invoke-Expression
+  # <<< cloak initialize <<<
+  ```
+- **cmd or unknown:** reports that switching is not supported and writes nothing
+
+**Business rules (PowerShell):**
+- Only the text between the separators is ever replaced; the rest of the profile keeps its content, encoding and line endings
+- An existing profile is backed up to `<profile>.cloak-backup` before any change
+- If the separators are missing, repeated or reversed, nothing is modified and the problem is reported
+- An init line the user added by hand counts as installed and is left alone
+- With an execution policy of `Restricted` or `AllSigned`, setup stops and explains how to proceed. The policy is never changed
+
 ### 3.3 First-run tip
 
 When any other `cloak` command runs without shell integration, a non-blocking tip is shown:
@@ -132,7 +149,7 @@ When any other `cloak` command runs without shell integration, a non-blocking ti
 3. The `claude` command now accepts `account` and `-a`
 
 **Business rules:**
-- `cloak init` must detect the current shell (bash or zsh) and emit compatible code
+- `cloak init` emits code for bash and zsh; `cloak init powershell` (or `pwsh`) emits code for PowerShell. Any other shell is an error
 - The shell function must only intercept `claude account` and `claude -a`; everything else passes through to the original `claude` binary
 - The first-run tip is shown only once per session, only on TTY, and does not block execution
 
@@ -545,8 +562,8 @@ When creating an account, Cloak needs to locate the current session files:
 - All operations must complete in under 1 second
 
 ### 7.3 Compatibility
-- macOS, Linux, and Windows (via WSL or Git Bash)
-- Supported shells for integration: bash, zsh
+- macOS, Linux, and Windows (PowerShell, WSL or Git Bash)
+- Supported shells for integration: bash, zsh, Windows PowerShell 5.1, PowerShell 7
 - All commands except `switch` work without shell integration via `cloak` binary directly
 - `switch` requires shell integration to modify the parent shell's environment
 - Shell integration adds `claude account`, `claude -a`, and `cloak switch` support
@@ -556,5 +573,7 @@ When creating an account, Cloak needs to locate the current session files:
 - No native dependencies (no compilation)
 
 ### 7.5 Known limitations
+- cmd is not supported for switching
+- PowerShell drops a bare `--` when calling functions. It is restored from the typed line, except with splatting or a command continued on another line, where it must be quoted (`'--'`)
 - IDE integration (JetBrains, VSCode) may not respect `CLAUDE_CONFIG_DIR` ([Issue #4739](https://github.com/anthropics/claude-code/issues/4739))
 - If Anthropic adds native `claude account` or `claude --profile`, the shell integration should be disabled to avoid conflicts

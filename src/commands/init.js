@@ -1,3 +1,6 @@
+import { getPowerShellInitScript } from '../lib/init-powershell.js'
+import * as msg from '../lib/messages.js'
+
 export function getInitScript() {
   /* eslint-disable no-template-curly-in-string */
   const lines = [
@@ -64,6 +67,19 @@ export function getInitScript() {
   return lines.join('\n') + '\n'
 }
 
-export async function initShell() {
-  process.stdout.write(getInitScript())
+// Returns null for a shell cloak does not support.
+export function getInitScriptFor(shell) {
+  if (shell === undefined || shell === 'bash' || shell === 'zsh') return getInitScript()
+  if (shell === 'powershell' || shell === 'pwsh') return getPowerShellInitScript()
+  return null
+}
+
+export async function initShell(shell) {
+  const script = getInitScriptFor(shell)
+  if (script === null) {
+    console.error(msg.unknownShell(shell))
+    process.exit(1)
+    return
+  }
+  process.stdout.write(script)
 }

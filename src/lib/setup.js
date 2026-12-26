@@ -1,12 +1,25 @@
 import { readFileSync, writeFileSync, copyFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { homedir } from 'os'
+import { listAncestors, pickShell } from './setup-powershell.js'
 
 const MARKER = '# Added by @synth1s/cloak'
 const INIT_LINE = 'eval "$(cloak init)"'
 
 function getHome() {
   return process.env.HOME || homedir()
+}
+
+// True when no POSIX shell is involved: Git Bash sets $SHELL, PowerShell and cmd do not.
+export function isNativeWindows({ platform = process.platform, env = process.env } = {}) {
+  return platform === 'win32' && !env.SHELL
+}
+
+// Returns 'posix', 'powershell', 'pwsh', 'cmd' or null (unknown).
+// Slow on native Windows, where it has to inspect the parent processes.
+export function detectShell({ platform, env, ancestors = listAncestors } = {}) {
+  if (!isNativeWindows({ platform, env })) return 'posix'
+  return pickShell(ancestors())
 }
 
 export function getRcFilePath() {

@@ -66,12 +66,29 @@ claude -a home       # in another terminal, at the same time
 | `cloak bind <name>` | Bind this directory to a cloak |
 | `cloak unbind` | Remove directory binding |
 
-With shell integration (`eval "$(cloak init)"`):
+With shell integration (`eval "$(cloak init)"`, or [PowerShell](#powershell)):
 
 | Command | Description |
 |---------|-------------|
 | `claude -a <name>` | Switch and launch Claude |
 | `claude account <cmd>` | All cloak commands via claude |
+
+## PowerShell
+
+Windows PowerShell 5.1 and PowerShell 7 work like bash and zsh. Run `cloak switch work` once and follow the guided setup. It adds this block to your `$PROFILE`, after making a `.cloak-backup` copy of an existing one:
+
+```powershell
+# >>> cloak initialize >>>
+# Added by @synth1s/cloak - managed block, do not edit
+cloak init powershell | Out-String | Invoke-Expression
+# <<< cloak initialize <<<
+```
+
+Cloak only ever changes the lines between the two separators. To remove the integration, delete the block.
+
+- **Execution policy:** with `Restricted` (the Windows default) or `AllSigned`, PowerShell can't load the profile. Setup stops and suggests `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`; it never changes the policy itself. Until then, npm commands may only start as `cloak.cmd`.
+- **The `--` separator:** PowerShell removes a bare `--` when calling functions. Cloak restores it, so `claude mcp add x -- npx y` works as typed. If you combine it with splatting (`@args`) or continue the command on another line, quote it: `'--'`.
+- **cmd** is not supported for switching.
 
 ## Concurrent sessions
 
@@ -182,7 +199,7 @@ IDE extensions may not respect `CLAUDE_CONFIG_DIR` ([known limitation](https://g
 ## Requirements
 
 - Node.js >= 20
-- bash or zsh (for shell integration)
+- bash, zsh, Windows PowerShell 5.1 or PowerShell 7 (for shell integration)
 
 ## Contributing
 

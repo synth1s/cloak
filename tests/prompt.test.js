@@ -6,6 +6,7 @@ import os from 'os'
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cloak-test-'))
 process.env.HOME = TMP
+process.env.SHELL = '/bin/bash'
 delete process.env.CLAUDE_CONFIG_DIR
 
 // The real inquirer — deliberately not stubbed at the module level. These tests
